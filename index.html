@@ -2857,6 +2857,181 @@ var ex5=extra;extra=function(k,v){var a=S.ap;
  return ex5(k,v)};
 var init5=init;init=function(){init5();IDS.push('xapt');
  setInterval(apTick,20000);document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(apTick,500)});setTimeout(apTick,3000)};
+/* ===== 新增：热搜榜 2.0 · 角色互关/转发/引用 · 群聊 ===== */
+S.gp=S.gp||[];S.gm=S.gm||{};S.cf=S.cf||{};S.act=S.act||[];S.hs=S.hs||{l:[],ts:0};
+var enc=encodeURIComponent,pick1=function(a){return a[Math.random()*a.length|0]},say=function(s){if(location.hash==='#xapp')toast(s,2200)};
+var cfw=function(a,b){return !!(S.cf[a]&&S.cf[a][b])};
+var cfSet=function(a,b,on){S.cf[a]=S.cf[a]||{};if(on)S.cf[a][b]=1;else delete S.cf[a][b];save()};
+var cfers=function(n){return cons().filter(function(a){return a!==n&&cfw(a,n)})};
+var cfing=function(n){return cons().filter(function(b){return b!==n&&cfw(n,b)})};
+function logAct(k,a,b,pid){S.act.unshift({k:k,a:a,b:b,pid:pid||0,ts:Date.now()});S.act=S.act.slice(0,40);save()}
+function follow2(a,b){if(a===b||cfw(a,b))return false;cfSet(a,b,1);logAct('f',a,b);memRec([[a,'我关注了「'+b+'」'+xwhen(Date.now())]]);return true}
+/* ---- 角色转发 / 引用转发 ---- */
+async function peerAct(pid){var p=post(pid);if(!p||st.wait.pact)return;
+ var o=cons().filter(function(n){return n!==p.n&&!S.ap.off[n]});if(!o.length){say('至少还需要另一位角色');return}
+ var fo=o.filter(function(n){return p.n&&cfw(n,p.n)}),m=pick1(fo.length&&Math.random()<.7?fo:o),au=p.n||S.name,now=Date.now();
+ st.wait.pact=1;draw();
+ try{if(p.n&&Math.random()<.6)follow2(m,p.n);
+  if(Math.random()<.4&&(p.rb||[]).indexOf(m)<0){(p.rb=p.rb||[]).push(m);logAct('r',m,au,p.id);if(!p.n)note(m,'r',p.id);
+   memRec([[m,'我转发了「'+au+'」的推文「'+xcut(p.t,60)+'」'+xwhen(now)]]);say(m+' 转发了这条帖子')}
+  else{var t=await ai(m,XS+'你在推特(X)上刷到「'+au+'」的推文，选择“引用转发”，并写一句自己的看法：按你的人设和你与TA的关系说话，口语，不超过50字，只输出你写的话。',[{role:'user',content:'推文：'+xstrip(p.t)}]);
+   t=xrx(t)||t;var id=Date.now();while(post(id))id++;S.posts.unshift({n:m,t:t,ts:id,id:id,cm:[],q:p.id,ap:1});
+   if((p.rb=p.rb||[]).indexOf(m)<0)p.rb.push(m);logAct('q',m,au,p.id);if(!p.n)note(m,'r',p.id);
+   memRec([[m,'我引用转发了「'+au+'」的推文「'+xcut(p.t,60)+'」，并说：「'+xcut(t,80)+'」'+xwhen(now)]].concat(p.n?[[p.n,'「'+m+'」引用转发了我的推文「'+xcut(p.t,60)+'」：「'+xcut(t,80)+'」'+xwhen(now)]]:[]));
+   say(m+' 引用了这条帖子')}}
+ catch(e){say(em(e))}finally{delete st.wait.pact;save();draw()}}
+var pt6=peerTalk;peerTalk=async function(p){var rb=(p.rb||[]).length,c0=p.cm.length;await pt6(p);
+ if((p.rb||[]).length>rb)logAct('r',p.rb[p.rb.length-1],p.n,p.id);
+ p.cm.slice(c0).forEach(function(c){if(c.n&&c.n!==p.n&&Math.random()<.5)follow2(c.n,p.n)});save();
+ if(Math.random()<.35)await peerAct(p.id)};
+var pv6=postv;postv=function(){var h=pv6();return post(st.pid)&&cons().length?h+'<div class="sm">角色互动<div><button data-a="pact:"'+(st.wait.pact?' disabled':'')+'>'+(st.wait.pact?'进行中…':'让一位角色转发 / 引用')+'</button></div></div>':h};
+var pf6=profile;profile=function(){var h=pf6(),n=st.who;
+ if(n&&cons().indexOf(n)>-1)h=h.replace('</h2><div class="bt2">','</h2><div class="fl"><span data-a="fl:ing" style="cursor:pointer"><b>'+cfing(n).length+'</b>正在关注</span><span data-a="fl:er" style="cursor:pointer"><b>'+(cfers(n).length+(S.fw[n]?1:0))+'</b>关注者</span></div><div class="bt2">');return h};
+/* ---- 热搜榜 2.0：圈内 #话题 + AI 生成热搜，可点进去让角色和网友发帖 ---- */
+var hh=function(s){var x=0;for(var i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))>>>0;return x};
+var hotAll=function(){var m={};hot().forEach(function(x){m[x.k]={k:x.k,h:x.h*1800+hh(x.k)%7000,d:x.c+' 条帖子在聊',loc:1}});
+ (S.hs.l||[]).forEach(function(x){var o=m[x.k];if(o){o.h+=x.h;o.d=x.d||o.d;o.loc=0}else m[x.k]={k:x.k,h:x.h,d:x.d}});
+ return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.h-a.h}).slice(0,10)};
+trends=function(){var l=hotAll(),c=['#f4212e','#ff7a00','#f5b800'],w=st.wait.hs;
+ return '<div class="sec" style="display:flex;justify-content:space-between;align-items:center">热搜榜<button class="fw" data-a="hsgen"'+(w?' disabled':'')+'>'+(w?'生成中…':'刷新热搜')+'</button></div>'+(S.hs.ts?'<div class="mt" style="padding:0 16px;font-size:13px">更新于 '+xfmt(S.hs.ts)+' · 热度为模拟值</div>':'')+
+ (l.length?l.map(function(x,i){return '<div class="rc" data-a="tag:'+esc(x.k)+'"><span class="rk" style="color:'+(c[i]||'')+'">'+(i+1)+'</span><div><b>#'+esc(x.k)+(x.loc?'<i class="lb" style="background:#1d9bf0">圈子</i>':i<1?'<i class="lb">沸</i>':i<3?'<i class="lb" style="background:#ff7a00">热</i>':'')+'</b><span>'+esc(x.d)+'</span></div><small>'+num(x.h)+'</small></div>'}).join(''):'<div class="sm">点「刷新热搜」让 AI 生成一份热搜榜；带 #话题 的帖子也会自动上榜。</div>')};
+async function hsGen(){if(st.wait.hs)return;st.wait.hs=1;draw();
+ try{var cs=cons(),rc=S.posts.slice(0,6).map(function(p){return (p.n?p.n+'：':'')+xcut(p.t,40)}),
+  sys='你是推特(X)热搜榜的内容模拟器，要写出真实感强、有话题性的热搜词条。'+xpre(rc,'网友'),
+  u='请模拟当前热搜榜前8条：既有与下面这些角色、帖子相关的圈内话题，也有普通网友会聊的社会、娱乐、生活类热点（虚构即可）。角色：'+(cs.join('、')||'无')+'。最近动态：'+(rc.join(' / ')||'无')+'。只输出JSON数组，不要代码块和其他文字，格式：[{"title":"话题名，不超过14字，不含#","desc":"一句话导语，不超过24字","heat":热度数字，单位万，3到600之间}]。现在是'+new Date().toLocaleString('zh-CN');
+  var t=String(await aiP(sys,[{role:'user',content:u}])).replace(/```(?:json)?/gi,''),r=JSON.parse(t.slice(t.indexOf('['),t.lastIndexOf(']')+1));
+  var l=r.filter(function(x){return x&&x.title}).slice(0,10).map(function(x){return{k:String(x.title).replace(/[#\s]/g,'').slice(0,16),d:String(x.desc||'').slice(0,40),h:Math.max(3,Math.min(600,+x.heat||30))*1e4}}).filter(function(x){return x.k});
+  if(!l.length)throw new Error('没有生成出热搜');S.hs={l:l,ts:Date.now()};save();say('热搜已更新')}
+ catch(e){say(e instanceof SyntaxError?'热搜格式没解析成功，再试一次':em(e))}finally{delete st.wait.hs;draw()}}
+var quan=function(){var a=S.act.slice(0,8);if(!a.length)return '';
+ return '<div class="sec">角色圈动态</div>'+a.map(function(x){return '<div class="rc" data-a="'+(x.pid?'post:'+x.pid:'who:'+esc(x.b))+'">'+av(x.a)+'<div><b>'+esc(x.a)+'</b><span>'+{f:'关注了 ',r:'转发了 ',q:'引用了 '}[x.k]+esc(x.b)+(x.k==='f'?'':' 的帖子')+'</span></div><small>'+rel(x.ts)+'</small></div>'}).join('')};
+var sr6=sres;sres=function(){var h=sr6();return st.q.trim()?h:h+quan()};
+/* ---- 群聊 ---- */
+var gid=function(){var m=/^g:(.+)$/.exec(st.dm||'');return m?m[1]:null},grp=function(id){return S.gp.filter(function(g){return g.id===id})[0]},gms=function(id){return S.gm[id]||(S.gm[id]=[])};
+var gname=function(m){return m.slice(0,3).join('、')+(m.length>3?'等':'')+'的群聊'};
+var gav=function(g,c){return '<span class="av gav '+(c||'')+'">'+g.mem.slice(0,4).map(function(n){return av(n)}).join('')+'</span>'};
+var glive=function(g){return g.mem.filter(function(n){return cons().indexOf(n)>-1})};
+function ghist(id,n,hint){var h=[];gms(id).slice(-24).forEach(function(m){var r,c;if(m.r==='me'){r='user';c=S.name+'：'+m.t}else if(m.n===n){r='assistant';c=m.t}else{r='user';c=m.n+'：'+m.t}
+  if(h.length&&h[h.length-1].role===r)h[h.length-1].content+='\n'+c;else h.push({role:r,content:c})});
+ if(!h.length||h[0].role!=='user')h.unshift({role:'user',content:'（群聊开始）'});
+ var l=h[h.length-1];if(hint||l.role!=='user'){var x=hint||'（群里安静了一会儿，你可以接着聊点什么）';if(l.role==='user')l.content+='\n'+x;else h.push({role:'user',content:x})}return h}
+var gsc=function(g,n){return XS+'你在推特(X)的群聊「'+g.name+'」里，群成员：'+g.mem.concat([S.name+'（对方）']).join('、')+'。像群友那样聊天：口语、简短（一到两句），可以接别人的话、互相调侃或回应对方，不写动作和旁白，不加引号和名字前缀。'};
+async function gSpeak(id,list,hint){var g=grp(id),key='g'+id;if(!g||st.wait[key])return;st.wait[key]=1;draw();
+ try{for(var i=0;i<list.length;i++){var n=list[i];if(g.mem.indexOf(n)<0)continue;
+   var t=await ai(n,gsc(g,n),ghist(id,n,hint));t=t.replace(new RegExp('^'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*[：:]\\s*'),'');
+   gms(id).push({r:'ai',n:n,t:t,ts:Date.now()});g.ts=Date.now();if(!(st.tab==='chat'&&st.dm==='g:'+id))S.un['g:'+id]=1;save();draw();
+   memRec([[n,'在推特群聊「'+g.name+'」里，我说：「'+xcut(t,100)+'」'+xwhen(Date.now())]])}}
+ catch(e){say(em(e))}finally{delete st.wait[key];save();draw()}}
+function gRound(id,v){var g=grp(id);if(!g)return;var live=glive(g),at=live.filter(function(n){return(v||'').indexOf('@'+n)>-1});
+ return gSpeak(id,at.length?at:live.slice().sort(function(){return Math.random()-.5}).slice(0,1+(Math.random()*Math.min(3,live.length)|0)))}
+var dm6=dm;dm=function(){var id=gid();if(!id)return dm6();var g=grp(id);if(!g){st.dm=null;return chats()}
+ var ms=gms(id),pv=0,pn='',w=st.wait['g'+id];
+ return '<div class="dmh"><button class="dmk" data-a="tab:chat" aria-label="返回">'+ic('chev')+'</button>'+gav(g)+'<div class="nm"><b>'+esc(g.name)+'</b><small class="on">'+(g.mem.length+1)+' 人 · '+esc(g.mem.join('、'))+'</small></div><button class="dmk" data-a="gedit:'+id+'" aria-label="群设置">'+ic('more')+'</button></div>'+
+ '<div class="dmb" id="xlog">'+(ms.length||w?'':'<div class="dmi">群里还没有消息。<br>说点什么，或点「聊聊」让大家先开口。</div>')+ms.map(function(m){var h=m.ts-pv>6e5?'<div class="dts">'+tsl(m.ts)+'</div>':'';if(h)pn='';pv=m.ts;var nm=m.r==='ai'&&m.n!==pn?'<div class="gn">'+esc(m.n)+'</div>':'';pn=m.r==='ai'?m.n:'';return h+nm+'<div class="msg'+(m.r==='ai'?' ai':'')+'">'+esc(m.t)+'</div>'}).join('')+(w?'<div class="msg ai"><span class="ty"><i></i><i></i><i></i></span></div>':'')+'</div>'+
+ '<div class="inp"><input id="xin" placeholder="发言，@名字 可点名" enterkeyhint="send" autocomplete="off"><button class="pill" data-a="gchat">聊聊</button>'+(S.auto?'':'<button class="pill" data-a="rep">回复</button>')+'<button class="pill b" data-a="sendm">发送</button></div>'};
+var ch6=chats;chats=function(){var h=ch6(),i=h.indexOf('</div></div>')+12,
+ rows='<div class="rc" data-a="gnew"><span class="av l" style="font-size:26px">+</span><div><b>新建群聊</b><span>拉几位角色建个群</span></div></div>'+S.gp.slice().sort(function(a,b){return(b.ts||0)-(a.ts||0)}).map(function(g){var m=gms(g.id).slice(-1)[0];
+  return '<div class="rc" data-a="dm:g:'+g.id+'">'+gav(g)+'<div><b>'+esc(g.name)+(S.un['g:'+g.id]?'<i class="dot"></i>':'')+'</b><span>'+(m?esc((m.r==='me'?'我':m.n)+'：'+m.t):'还没有消息')+'</span></div><small>'+(m?rel(m.ts):'')+'</small></div>'}).join('');
+ return h.slice(0,i)+rows+h.slice(i)};
+var sd6=send;send=function(v){var id=gid();if(!id)return sd6(v);v=(v||'').trim();if(!v)return;var i=gk('xin');if(i)i.value='';
+ gms(id).push({r:'me',t:v,ts:Date.now()});grp(id).ts=Date.now();save();draw();if(S.auto)gRound(id,v)};
+var rp6=reply;reply=function(n){var m=/^g:(.+)$/.exec(n||'');return m?gRound(m[1],''):rp6(n)};
+var ap6=autoPost;autoPost=async function(n,ts){var p=await ap6(n,ts);
+ try{if(S.ap.gr&&Math.random()<.35){var gs=S.gp.filter(function(g){return g.mem.indexOf(n)>-1});if(gs.length)await gSpeak(pick1(gs).id,[n],'（系统提示：现在是'+new Date().toLocaleString('zh-CN')+'，群里有一阵没人说话了，你主动说点什么，可以聊你刚发的动态或日常）')}}catch(e){}return p};
+/* ---- 面板：群聊创建/设置 · 角色关注列表 · 设置页 ---- */
+var sh6=sheet;sheet=function(){
+ if(st.sheet==='fl'){var n=st.fln,cs=cons().filter(function(x){return x!==n}),er=cfers(n).concat(S.fw[n]?[S.name+'（你）']:[]);
+  return '<div class="sh"><div class="top"><button data-a="sheet:" class="tx">关闭</button><b>'+esc(n)+' 的关注</b><span style="width:40px"></span></div><div class="sp"><div class="sl">TA 关注的角色（点按钮切换）</div>'+(cs.length?cs.map(function(x){return '<div class="row"><span data-a="who:'+esc(x)+'" style="display:flex;align-items:center;gap:10px">'+av(x,'s')+esc(x)+'</span><button class="fw" data-a="cfol:'+enc(n)+':'+enc(x)+'">'+(cfw(n,x)?'正在关注':'关注')+'</button></div>'}).join(''):'<div class="mt">还没有其他角色。</div>')+'<div class="sl">关注 TA 的</div><div class="bd">'+(er.length?er.map(esc).join('、'):'暂时没有')+'</div><button class="pill" data-a="cfauto" style="margin-top:18px">让角色们互相关注一轮</button></div></div>'}
+ if(st.sheet==='grp'){var ed=st.gedit&&grp(st.gedit),sel=st.gsel||[],cs2=cons();
+  return '<div class="sh"><div class="top"><button data-a="sheet:" class="tx">取消</button><b>'+(ed?'群设置':'新建群聊')+'</b><button class="pill b" data-a="gsave">'+(ed?'保存':'创建')+'</button></div><div class="sp"><input id="xgn" maxlength="20" placeholder="群名称（留空自动命名）" value="'+esc(ed?ed.name:'')+'" style="padding:10px 0;font-size:17px"><div class="sl">选择群成员（至少 2 位角色）</div>'+(cs2.length?cs2.map(function(x){return '<div class="row" data-a="gsel:'+esc(x)+'"><span style="display:flex;align-items:center;gap:10px">'+av(x,'s')+esc(x)+'</span><i class="sw'+(sel.indexOf(x)>-1?' on':'')+'"></i></div>'}).join(''):'<div class="mt">还没有角色，先回到手机主页添加联系人。</div>')+(ed?'<button class="pill" data-a="gclr" style="margin-top:20px">清空群聊记录</button> <button class="pill" data-a="gdis" style="margin-top:20px;color:#f4212e">解散群聊</button>':'')+'</div></div>'}
+ var h=sh6();if(st.sheet!=='set')return h;
+ return h.replace('<div class="sl">数据</div>','<div class="sl">热搜与圈子</div><button class="pill" data-a="hsgen">刷新热搜榜</button> <button class="pill" data-a="cfauto">角色互相关注一轮</button><div class="row" data-a="grtog" style="margin-top:8px"><span>角色在群聊里主动说话</span><i class="sw'+(S.ap.gr?' on':'')+'"></i></div><div class="mt" style="font-size:13px;margin:4px 0 8px">跟着定时发帖触发，约 35% 的帖子后会有一位角色在所在群里说一句。角色之间的关注、转发、引用由「发帖后角色之间互动」开关控制，也可在帖子页、角色主页手动触发。</div><div class="sl">数据</div>')};
+var ex6=extra;extra=function(k,v){
+ if(k==='sheet'&&!v){st.gedit=null;st.gsel=null}
+ if(k==='hsgen'){hsGen();return true}
+ if(k==='pact'){peerAct(st.pid);return true}
+ if(k==='fl'){st.fln=st.who;st.sheet='fl';draw();return true}
+ if(k==='cfol'){var q=v.split(':'),a=decodeURIComponent(q[0]),b=decodeURIComponent(q[1]);if(cfw(a,b))cfSet(a,b,0);else follow2(a,b);draw();return true}
+ if(k==='cfauto'){var c=0,cs=cons();cs.forEach(function(a){cs.forEach(function(b){if(Math.random()<.45&&follow2(a,b))c++})});toast(c?'新增 '+c+' 个关注关系':'大家已经互相关注得差不多了');draw();return true}
+ if(k==='grtog'){S.ap.gr=S.ap.gr?0:1;save();draw();return true}
+ if(k==='gnew'){st.gedit=null;st.gsel=[];st.sheet='grp';draw();return true}
+ if(k==='gedit'){var g=grp(v);if(g){st.gedit=v;st.gsel=g.mem.slice();st.sheet='grp'}draw();return true}
+ if(k==='gsel'){var s=st.gsel=st.gsel||[],i=s.indexOf(v);if(i>-1)s.splice(i,1);else s.push(v);draw();return true}
+ if(k==='gsave'){var inp=gk('xgn'),nm=inp&&inp.value.trim(),mem=(st.gsel||[]).slice();if(mem.length<2){toast('至少选 2 位角色');return true}
+  if(st.gedit){var g1=grp(st.gedit);if(g1){g1.mem=mem;g1.name=nm||gname(mem)}}
+  else{var g2={id:'g'+Date.now().toString(36)+(Math.random()*1e3|0),name:nm||gname(mem),mem:mem,ts:Date.now()};S.gp.push(g2);gms(g2.id);st.dm='g:'+g2.id;st.tab='chat'}
+  st.sheet='';st.gedit=st.gsel=null;save();draw();return true}
+ if(k==='gclr'||k==='gdis'){var id=st.gedit,g3=grp(id);if(!g3)return true;
+  st.ask=k==='gclr'?{m:'清空群聊「'+g3.name+'」的全部消息？清空后无法恢复。',f:function(){S.gm[id]=[];S.un['g:'+id]=0;st.sheet='';st.gedit=st.gsel=null}}:{m:'解散群聊「'+g3.name+'」？聊天记录会一并删除。',f:function(){S.gp=S.gp.filter(function(x){return x.id!==id});delete S.gm[id];delete S.un['g:'+id];st.dm=null;st.sheet='';st.gedit=st.gsel=null}};draw();return true}
+ if(k==='gchat'){var id2=gid(),g4=grp(id2);if(!g4)return true;var live=glive(g4),o=[],last='';
+  for(var j=0;j<Math.min(4,live.length+1);j++){var cd=live.filter(function(n){return n!==last});if(!cd.length)break;last=pick1(cd);o.push(last)}
+  gSpeak(id2,o,'（系统提示：对方暂时没说话，请你们接着聊天，聊自己想聊的，可以接上一位的话）');return true}
+ return ex6(k,v)};
+var init6=init;init=function(){init6();IDS.push('xgn');var c=document.createElement('style');
+ c.textContent='#xapp .rk{flex:none;width:22px;font-weight:800;font-style:italic}#xapp .lb{margin-left:6px;font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;color:#fff;background:#f4212e}#xapp span.gav{display:grid;grid-template-columns:1fr 1fr;gap:1px;overflow:hidden;background:var(--ln2)}#xapp span.gav>span.av{width:100%;height:100%;border-radius:0;font-size:11px}#xapp .gn{align-self:flex-start;margin:6px 0 0 6px;color:var(--sub);font-size:12px}#xapp .inp .pill{padding:10px 12px!important}';document.head.appendChild(c)};
+/* ===== 拟真 2.0：路人网友自然互动 · 角色日常状态 · 私信已读/连发/延迟 ===== */
+var NP=[['阿柴不吃香菜','chai_no_xiangcai','爱玩梗，爱用谐音和缩写'],['夜航船','yehangchuan7','深夜党，话少，偶尔emo'],['Momo','momo_0429','温柔，爱用叠词和颜文字'],['陈三七','chen37','有点杠精气质，爱反问但不恶意'],['不吃鱼的猫','nofish_cat','追星二次元，激动时全是感叹号'],['李小满','lxm_1120','打工人，爱吐槽加班'],['Evan_','evan_wd','程序员，语气平淡冷幽默'],['半糖去冰','bantang_qb','大学生，口语化，爱说救命、家人们'],['老张头儿','laozhang66','中年网友，朴实，偶尔打错字'],['rua','ruaruarua_','只发很短的反应，如笑死、?、蹲'],['南风知意','nanfeng_zy','文艺，爱写一两句感性的话'],['Kiki','kiki_in_sh','留学生，中英夹杂'],['鱼丸粗面','yuwan_cumian','吃货，什么都往吃的上扯'],['周周周','zhouzhou_z','冷静理性，爱补充信息'],['养了三只猫','three_cats_home','养猫人，爱分享日常'],['沈一','shenyi_01','话不多，偶尔暖心安慰']];
+var CAN=['哈哈哈哈','笑死','?','蹲','确实','好家伙','懂了','抱抱','绝了','+1'];
+var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+S.pq=S.pq||[];S.nf=S.nf||0;
+/* 自然热度：只由帖子 id 和发布时间算出，随时间慢慢涨，不占存储 */
+function org(p){if(!p||p.net||S.nzc===0)return{l:0,r:0,v:0};
+ var s=hh(String(p.id)),a=(s%1000)/1000,b=((s>>>10)%1000)/1000,tg=(p.n?6:3)*Math.exp(3.2*a*a)*(b>.985?12:1),
+  f=1-Math.exp(-Math.max(0,Date.now()-p.ts-45e3)/6e6),l=Math.round(tg*f);return{l:l,r:Math.round(l*.12*(1+b)),v:l*11}}
+var acts9=acts;acts=function(p){var o=org(p);if(!o.l&&!o.r)return acts9(p);var q=Object.assign({},p);q.__o=1;
+ q.by=(p.by||[]).concat(new Array(o.l).fill('·'));q.rb=(p.rb||[]).concat(new Array(o.r).fill('·'));return acts9(q)};
+var vw9=views;views=function(p){return p.__o?vw9(p):vw9(p)+org(p).v};
+/* 角色的当天状态 + 真人写法约束（只加提示词，不额外调用接口） */
+var MOODS=['有点困，没睡够','心情不错','最近有点累，只想躺着','在忙一件事，有点烦','莫名有点emo','今天效率很高','嘴馋，一直想着吃的','有点无聊，刷手机打发时间','刚忙完，松了口气','有点期待周末','被一件小事气到了','平平淡淡，没什么特别'];
+function life(n){var d=new Date(),h=d.getHours(),z=function(x){return('0'+x).slice(-2)},pt=h<5?'深夜':h<9?'清晨':h<12?'上午':h<14?'中午':h<18?'下午':h<22?'晚上':'深夜',
+ m=MOODS[hh(n+d.toDateString()+(h>=14?'b':'a'))%MOODS.length];
+ return '\n【此刻】'+(d.getMonth()+1)+'月'+d.getDate()+'日 周'+'日一二三四五六'.charAt(d.getDay())+' '+pt+z(h)+':'+z(d.getMinutes())+'。你此刻的状态：'+m+'。让它自然影响语气和内容，不要直接说出这句状态。'}
+var REAL='\n【真人感】像真实网友而不是AI：长短不一，可以只有几个字；常见写法有碎碎念、吐槽、记日常、没头没尾的感慨、随口求助；大多数不带#话题；不总结、不升华、不说教；偶尔用口头禅、语气词或颜文字，别滥用；可以提到此刻具体的小事（吃的、天气、通勤、犯困、手机没电）；别总用同一种开头。';
+var BURST='\n如果话比较多，可以像真人一样拆成2到3条很短的消息，每条单独一行；不必每句都写完整、加标点。';
+var ai9=ai;ai=function(n,extra,h){var x=String(extra||'')+life(n);if(/动态/.test(x))x+=REAL;if(/私信/.test(x)&&!/群聊/.test(x))x+=BURST;return ai9(n,x,h)};
+/* 路人网友：固定的一批人，隔一阵来评论；评论带延迟，排队到点才出现 */
+var NB={};
+async function npcCmts(p){if(S.nzc===0||S.nz===0||!p||NB[p.id])return;NB[p.id]=1;
+ try{var k=1+(Math.random()*3|0),cs=NP.slice().sort(function(){return Math.random()-.5}).slice(0,k),
+  u='推文（'+(p.n||S.name)+' 发的）：'+(xstrip(p.t)||'（图片）')+(p.cm.length?'\n已有评论：'+p.cm.slice(-3).map(function(c){return (c.me?S.name:c.n)+'：'+c.t}).join(' / '):'')+'\n请按下面的网友设定各写一条评论，每条不超过30字，口语，互不重复，可以很短，别都在夸，也别像AI：\n'+cs.map(function(c,i){return (i+1)+'. '+c[0]+'：'+c[2]}).join('\n')+'\n只输出JSON数组，不要代码块和其他文字，格式：[{"text":"评论"}]，顺序与上面一致。',
+  r=pj(await aiP('你是推特(X)评论区的内容模拟器，擅长写出真实、各不相同的普通网友评论。'+xpre([p.t],'网友'),[{role:'user',content:u}])),at=Date.now()+15e3+Math.random()*6e4;
+  cs.forEach(function(c,i){var tx=r[i]?xrx(String(r[i].text).trim().slice(0,100)):'';if(!tx)return;S.pq.push({pid:p.id,n:c[0],h:c[1],t:tx,at:Math.round(at)});at+=2e4+Math.random()*Math.random()*12e5})}
+ catch(e){if(Math.random()<.6){var c=pick1(NP);S.pq.push({pid:p.id,n:c[0],h:c[1],t:pick1(CAN),at:Date.now()+3e4+Math.random()*3e5})}}
+ finally{delete NB[p.id];S.pq.sort(function(a,b){return a.at-b.at});save()}}
+function pqTick(){if(S.nzc===0)return;var now=Date.now(),ch=0;
+ S.pq=(S.pq||[]).filter(function(x){if(x.at>now)return true;var p=post(x.pid);
+  if(p){p.cm.push({n:x.n,h:x.h,t:x.t,ts:x.at,net:1});if(!p.n){note(x.n,'c',p.id);if(Math.random()<.15){S.nf++;note(x.n,'f',0)}}ch=1}return false});
+ S.posts.forEach(function(p){if(p.n||p.net||now-p.ts>432e5)return;var l=org(p).l;
+  if(l>(p.nl||0)&&now-(p.nt||0)>6e5){note(pick1(NP)[0],'h',p.id);p.nt=now;p.nl=l;ch=1}});
+ if(ch){save();if(location.hash==='#xapp')draw()}}
+/* 你发帖：角色的点赞 / 评论错开时间，有的人根本不理；再叠加路人网友 */
+engage=function(id){var p=post(id);if(!p)return;if(!p.n)recUser(p);setTimeout(function(){npcCmts(post(id))},1500);if(!S.eng)return;
+ var cs=cons().slice().sort(function(){return Math.random()-.5});
+ cs.forEach(function(c){if(Math.random()<.7)setTimeout(function(){var q=post(id);if(!q||(q.by=q.by||[]).indexOf(c)>-1)return;q.by.push(c);note(c,'h',id);
+  if(Math.random()<.12){(q.rb=q.rb||[]).push(c);note(c,'r',id)}save();draw()},4e3+Math.random()*9e4)});
+ cs.slice(0,2).forEach(function(c,i){if(Math.random()<(i?.3:.8))setTimeout(function(){if(post(id))remark(id,c)},(i?6e4:8e3)+Math.random()*(i?24e4:6e4))})};
+var ap9=autoPost;autoPost=async function(n,ts){var p=await ap9(n,ts);if(p&&Math.random()<.6)npcCmts(p);return p};
+/* 私信：先已读，稍等片刻再回，有时一两分钟后才回，偶尔连发几条 */
+var rq={},rp9=reply;reply=async function(n){if(/^g:/.test(n||''))return rp9(n);if(rq[n]||st.wait[n])return;rq[n]=1;
+ try{await sleep(600+Math.random()*1800);var a0=S.dm[n]||[],lm=a0[a0.length-1];if(lm&&lm.r==='me'){lm.rd=Date.now();save();draw()}
+  await sleep(Math.random()<.12?12e3+Math.random()*2e4:1200+Math.random()*3800);var c=(S.dm[n]||[]).length;
+  await rp9(n);var a=S.dm[n]||[],m=a[a.length-1];
+  if(a.length>c&&m&&m.r==='ai'){var ps=String(m.t).split(/\n+/).map(function(s){return s.trim()}).filter(Boolean).slice(0,4);
+   if(ps.length>1){m.t=ps[0];save();draw();for(var i=1;i<ps.length;i++){st.wait[n]=1;draw();await sleep(500+ps[i].length*90+Math.random()*500);delete st.wait[n];a.push({r:'ai',t:ps[i],ts:Date.now()});save();draw()}}}}
+ finally{delete rq[n];delete st.wait[n]}};
+var dr9=draw;draw=function(){dr9();if(!root||!st.dm||gid())return;var ms=S.dm[st.dm]||[],l=gk('xlog');if(!l)return;
+ for(var i=ms.length-1;i>=0;i--)if(ms[i].r==='me'){if(ms[i].rd){var e=l.querySelectorAll('.msg')[i];if(e&&!e.classList.contains('ai'))e.insertAdjacentHTML('afterend','<div class="rdt">已读 · '+tsl(ms[i].rd).slice(-5)+'</div>')}break}
+ var sm=root.querySelector('.dmh .nm small'),la=null,wt=st.wait[st.dm];for(var j=ms.length-1;j>=0;j--)if(ms[j].r==='ai'){la=ms[j];break}
+ var ago=la?Date.now()-la.ts:0;
+ if(sm&&(wt||la)){sm.textContent=wt?'正在输入…':ago<3e5?(ago<6e4?'刚刚在线':'在线'):ago>6048e5?'很久没上线':rel(la.ts)+'前活跃';sm.classList.toggle('on',!!wt||ago<3e5)}};
+/* 个人主页关注者随时间慢慢涨；评论区显示网友的 @用户名 */
+var pf9=profile;profile=function(){var h=pf9();if(st.who)return h;var n=cons().length+S.nf+Math.floor((Date.now()-S.joined)/864e5*.8);return h.replace(/<b>\d+<\/b>关注者/,'<b>'+n+'</b>关注者')};
+var pv9=postv;postv=function(){var h=pv9(),p=post(st.pid);if(p)p.cm.forEach(function(c){if(c.h)h=h.replace('<b>'+esc(c.n)+'</b><em>· ','<b>'+esc(c.n)+'</b><em>@'+esc(c.h)+' · ')});return h};
+var sh9=sheet;sheet=function(){var h=sh9();if(st.sheet!=='set')return h;
+ return h.replace('<div class="sl">数据</div>','<div class="sl">拟真</div><div class="row" data-a="nzc"><span>路人网友自然互动</span><i class="sw'+(S.nzc!==0?' on':'')+'"></i></div><div class="mt" style="font-size:13px;margin:4px 0 8px">发帖后，点赞、转发和浏览量会随时间慢慢涨；固定的一批路人网友会隔一阵来评论、点赞或关注你（评论每帖调用 1 次接口，没配接口时用几句简短反应代替）。私信里角色会先已读、稍等片刻再回，有时连发几条。</div><div class="sl">数据</div>')};
+var ex9=extra;extra=function(k,v){if(k==='nzc'){S.nzc=S.nzc===0?1:0;save();draw();return true}return ex9(k,v)};
+var init9=init;init=function(){init9();var c=document.createElement('style');c.textContent='#xapp .rdt{align-self:flex-end;font-size:11px;color:var(--sub);margin:0 4px 4px}';document.head.appendChild(c);setInterval(pqTick,8000);setTimeout(pqTick,1500)};
+
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
